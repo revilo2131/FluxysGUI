@@ -86,6 +86,17 @@ public final class Preview {
 				c.scathaStatsGrid = true;
 				return new cleanui.feature.HudEditor(themed("cyan", m -> new ScathaSettingsScreen(fakeSkyBlockMenu(m)), mc), true);
 			}, 120, 120),
+			// cosmetics menu (crown, angel wings, orbiting gems) and you wearing them, seen from behind and the front
+			new Shot("cosmetics", mc -> { wear("CROWN", "ANGEL", "ORBIT"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc)); }, -1, -1),
+			new Shot("cosmetics-back", mc -> { wear("TOP_HAT", "DEMON", "TAIL"); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); return null; }, -1, -1),
+			new Shot("cos-front", mc -> { wear("TOP_HAT", "CLOAK", "TAIL"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), -52f); }, -1, -1),
+			new Shot("cos-wizard", mc -> { wear("WIZARD", "DEMON", "ORBIT"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), 128f); }, -1, -1),
+			new Shot("cos-party", mc -> { wear("PARTY", "BUTTERFLY", "NONE"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), 140f); }, -1, -1),
+			new Shot("cos-horns", mc -> { wear("HORNS", "NONE", "TAIL"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), 150f); }, -1, -1),
+			new Shot("cos-bandana", mc -> { wear("BANDANA", "CLOAK", "NONE"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), 110f); }, -1, -1),
+			new Shot("cos-halo", mc -> { wear("HALO", "ANGEL", "NONE"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), -70f); }, -1, -1),
+			new Shot("cos-cat", mc -> { wear("CAT_EARS", "NONE", "ORBIT"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), -40f); }, -1, -1),
+			new Shot("cos-crown", mc -> { wear("CROWN", "NONE", "NONE"); return new cleanui.feature.CosmeticsScreen(themed("cyan", m -> new SettingsScreen(fakeSkyBlockMenu(m)), mc), -30f); }, -1, -1),
 			// hand animations screen: the sword moved, turned and bigger, mouse on a slider
 			new Shot("hand-anims", mc -> {
 				Config c = Config.get();
@@ -225,6 +236,14 @@ public final class Preview {
 		return page.apply(mc);
 	}
 
+	private static void wear(String head, String back, String extra) {
+		Config c = Config.get();
+		c.cosmetics = true;
+		c.cosHead = head;
+		c.cosBack = back;
+		c.cosExtra = extra;
+	}
+
 	public static void init() {
 		if (Boolean.getBoolean("cleanui.preview")) ClientTickEvents.END_CLIENT_TICK.register(Preview::tick);
 	}
@@ -249,6 +268,7 @@ public final class Preview {
 		if (phase == 0) {
 			CleanScreen.debugMouseX = s.mouseX();
 			CleanScreen.debugMouseY = s.mouseY();
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); // a shot may switch to third person
 			themed("cyan", m -> null, mc); // every shot starts in the default theme; themed(...) shots switch it
 			mc.setScreenAndShow(s.screen().apply(mc));
 		}

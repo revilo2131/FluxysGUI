@@ -33,7 +33,7 @@ public final class SettingsScreen extends Window {
 	private static final int STYLE_Y = 80, CELL_W = (COL_W - 4) / 2, NET_Y = 152;
 	private static final int[] SCALES = {80, 90, 100, 110, 120};
 	/** The Customize HUD button, right of the API key box. */
-	private static final int HUD_W = 92;
+	private static final int HUD_W = 92, STATUS_W = COL_W - HUD_W - 6;
 
 	/** A style setting shown as "Label ···· Value"; click cycles it (right-click goes back). */
 	private record Knob(String label, String tip, java.util.function.Function<Config, String> value, java.util.function.BiConsumer<Config, Integer> step) {}
@@ -128,6 +128,10 @@ public final class SettingsScreen extends Window {
 				() -> minecraft.setScreenAndShow(new HandAnimScreen(this)))
 				.tooltip(Component.literal("How your held item swings, where it sits, and how it comes up when you switch items.")).body());
 		// every HUD panel (Scatha Stats, the scoreboard): place, size and options over the game
+		addRenderableWidget(new cleanui.ui.Button(bx() + COL_W - HUD_W, by() + NET_Y + 31, HUD_W, 14, Component.literal("Cosmetics"),
+				() -> minecraft.setScreenAndShow(new CosmeticsScreen(this)))
+				.item(new ItemStack(Items.GOLDEN_HELMET))
+				.tooltip(Component.literal("Wings, crowns, hats and more on your player. Only you see them.")).body());
 		addRenderableWidget(new cleanui.ui.Button(bx() + COL_W - HUD_W, by() + NET_Y + 12, HUD_W, 16, Component.literal("Customize HUD"),
 				() -> minecraft.setScreenAndShow(new HudEditor(this, false)))
 				.item(new ItemStack(Items.PAINTING))
@@ -194,10 +198,10 @@ public final class SettingsScreen extends Window {
 		String err = Networth.error();
 		NetworthCalc.Result nw = Networth.result();
 		int ny = y + NET_Y + 33;
-		if (Networth.loading() && nw == null) Theme.label(g, font, "Checking your profile…", x, ny, a);
-		else if (err != null) g.text(font, Theme.fit(font, err, COL_W), x, ny, Theme.argb(Theme.color(3), a), true);
-		else if (nw != null) Theme.textLeader(g, font, "Networth", Theme.TEXT_MUTED, SkillParser.compact(String.valueOf((long) nw.total())), Theme.ACCENT, x, ny, COL_W, a);
-		else Theme.label(g, font, "Get a key at developer.hypixel.net", x, ny, a);
+		if (Networth.loading() && nw == null) Theme.label(g, font, Theme.fit(font, "Checking your profile…", STATUS_W), x, ny, a);
+		else if (err != null) g.text(font, Theme.fit(font, err, STATUS_W), x, ny, Theme.argb(Theme.color(3), a), true);
+		else if (nw != null) Theme.textLeader(g, font, "Networth", Theme.TEXT_MUTED, SkillParser.compact(String.valueOf((long) nw.total())), Theme.ACCENT, x, ny, STATUS_W, a);
+		else Theme.label(g, font, Theme.fit(font, "Key: developer.hypixel.net", STATUS_W), x, ny, a);
 		if (tip != null) g.setTooltipForNextFrame(font, Component.literal(tip), mouseX, mouseY, Theme.tooltipStyle());
 
 		// page toggles

@@ -164,6 +164,11 @@ public final class CleanUi implements ClientModInitializer {
 		Theme.applyPreset(Config.get().theme);
 		Theme.applyStyle(Config.get().frame, Config.get().rounded, Config.get().flatBars, Config.get().motion);
 		StorageCache.init();
+		// cosmetics on your own player model
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
+			if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar)
+				helper.register(new cleanui.feature.Cosmetics(cosmeticsParent(avatar)));
+		});
 		Preview.init(); // dev only; does nothing unless -Dcleanui.preview=true
 
 		// Hypixel menus are swapped for their Clean UI page in GuiMixin, before they are shown.
@@ -186,6 +191,11 @@ public final class CleanUi implements ClientModInitializer {
 			return new SubMenuScreen(sub.getTitle().getString(), new ItemStack(Items.AMETHYST_CLUSTER), menu);
 		if (SEEN_TITLES.add(title)) LOGGER.info("[Clean UI] Menu without a Clean UI page: '{}'", title);
 		return screen;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static net.minecraft.client.renderer.entity.RenderLayerParent<net.minecraft.client.renderer.entity.state.AvatarRenderState, net.minecraft.client.model.player.PlayerModel> cosmeticsParent(Object avatar) {
+		return (net.minecraft.client.renderer.entity.RenderLayerParent<net.minecraft.client.renderer.entity.state.AvatarRenderState, net.minecraft.client.model.player.PlayerModel>) avatar;
 	}
 
 	public static boolean onHypixel() {

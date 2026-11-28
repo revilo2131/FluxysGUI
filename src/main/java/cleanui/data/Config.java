@@ -93,6 +93,13 @@ public final class Config {
 	public int swingSpeed = 100, swingStrength = 100, equipSpeed = 100;
 	public int handX = 0, handY = 0, handZ = 0, handScale = 100, handRotX = 0, handRotY = 0, handRotZ = 0;
 	public boolean cooldownDip = true;
+	/**
+	 * Cosmetics on your own player (only you see them): one per slot, "NONE" for nothing. Colours are RGB,
+	 * -1 = the cosmetic's own colour, -2 = rainbow.
+	 */
+	public boolean cosmetics = true;
+	public String cosHead = "NONE", cosBack = "NONE", cosExtra = "NONE";
+	public int cosHeadColor = -1, cosBackColor = -1, cosExtraColor = -1;
 	/** Tunnel Vision cooldown (s): read from the pickaxe's lore or learned from "is now available", 110 until then. */
 	public int tunnelVisionCooldown = 110;
 	// Crystal Nucleus runs (also on the Scatha page)
