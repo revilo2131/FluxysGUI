@@ -53,6 +53,203 @@ class GenCosmetics {
 		Files.createDirectories(OUT.getParent());
 		ImageIO.write(img, "png", OUT.toFile());
 		System.out.println("wrote " + OUT);
+		// second sheet: capes (256x416 each, front of the cape) and the void wing
+		BufferedImage capes = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_ARGB);
+		g = capes.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		galaxy(0, 0, 256, 416);
+		aurora(256, 0, 256, 416);
+		ember(512, 0, 256, 416);
+		ocean(768, 0, 256, 416);
+		voidWing(0, 448, 512, 384);
+		g.dispose();
+		Path capesOut = OUT.resolveSibling("capes.png");
+		ImageIO.write(capes, "png", capesOut.toFile());
+		System.out.println("wrote " + capesOut);
+	}
+
+	static Color argb(int rgb, float a) {
+		return new Color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, Math.round(Math.max(0, Math.min(1, a)) * 255));
+	}
+
+	/** Soft round clouds of colour. */
+	static void nebula(int x, int y, int w, int h, int[] colors, int count, float alpha) {
+		Shape old = g.getClip();
+		g.setClip(x, y, w, h);
+		for (int i = 0; i < count; i++) {
+			float cx = x + RND.nextFloat() * w, cy = y + RND.nextFloat() * h, r = 30 + RND.nextFloat() * 90;
+			int c = colors[RND.nextInt(colors.length)];
+			g.setPaint(new RadialGradientPaint(cx, cy, r, new float[]{0, 1}, new Color[]{argb(c, alpha * (0.4f + RND.nextFloat() * 0.6f)), argb(c, 0)}));
+			g.fill(new Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
+		}
+		g.setClip(old);
+	}
+
+	/** Stars: many tiny ones, a few bright ones with a cross of light. */
+	static void stars(int x, int y, int w, int h, int count) {
+		for (int i = 0; i < count; i++) {
+			float sx = x + RND.nextFloat() * w, sy = y + RND.nextFloat() * h, s = RND.nextFloat() < 0.9f ? 1 + RND.nextFloat() * 1.5f : 2.5f + RND.nextFloat() * 2;
+			g.setColor(argb(0xFFFFFF, 0.5f + RND.nextFloat() * 0.5f));
+			g.fill(new Ellipse2D.Float(sx - s / 2, sy - s / 2, s, s));
+			if (s > 2.5f) {
+				g.setPaint(new RadialGradientPaint(sx, sy, s * 4, new float[]{0, 1}, new Color[]{argb(0xD8E8FF, 0.7f), argb(0xD8E8FF, 0)}));
+				g.fill(new Ellipse2D.Float(sx - s * 4, sy - s * 4, s * 8, s * 8));
+				g.setColor(argb(0xFFFFFF, 0.8f));
+				g.setStroke(new BasicStroke(1f));
+				g.draw(new Line2D.Float(sx - s * 3, sy, sx + s * 3, sy));
+				g.draw(new Line2D.Float(sx, sy - s * 3, sx, sy + s * 3));
+			}
+		}
+	}
+
+	static void galaxy(int x, int y, int w, int h) {
+		g.setPaint(new GradientPaint(x, y, rgb(0x0B0820), x, y + h, rgb(0x1A0B3A)));
+		g.fillRect(x, y, w, h);
+		nebula(x, y, w, h, new int[]{0x5B2BB5, 0x8A3BD8, 0x2B4BD8, 0xD040A0, 0x3A1A8A}, 70, 0.45f);
+		// a bright swirling band across the middle
+		Shape old = g.getClip();
+		g.setClip(x, y, w, h);
+		for (int i = 0; i < 40; i++) {
+			float t = i / 40f, cx = x + w * (0.1f + 0.8f * t), cy = y + h * (0.35f + 0.25f * (float) Math.sin(t * 5)), r = 25 + RND.nextFloat() * 25;
+			g.setPaint(new RadialGradientPaint(cx, cy, r, new float[]{0, 1}, new Color[]{argb(0xE8B8FF, 0.25f), argb(0xE8B8FF, 0)}));
+			g.fill(new Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
+		}
+		g.setClip(old);
+		stars(x, y, w, h, 260);
+		edge(x, y, w, h, 0x2A1A50);
+	}
+
+	static void aurora(int x, int y, int w, int h) {
+		g.setPaint(new GradientPaint(x, y, rgb(0x04101C), x, y + h, rgb(0x0A2A3A)));
+		g.fillRect(x, y, w, h);
+		stars(x, y, w, h * 2 / 3, 120);
+		Shape old = g.getClip();
+		g.setClip(x, y, w, h);
+		int[] cols = {0x3CFF9A, 0x2AE0D0, 0x9A5BFF};
+		for (int band = 0; band < 3; band++) // curtains of light: vertical streaks along a wave
+			for (int i = 0; i < w; i += 2) {
+				float base = y + h * (0.25f + band * 0.16f) + 30 * (float) Math.sin(i * 0.035 + band * 1.7), len = 90 + 50 * (float) Math.sin(i * 0.08 + band);
+				g.setPaint(new GradientPaint(0, base, argb(cols[band], 0.0f), 0, base + len * 0.3f, argb(cols[band], 0.5f), true));
+				g.setPaint(new LinearGradientPaint(0, base, 0, base + len, new float[]{0, 0.3f, 1}, new Color[]{argb(cols[band], 0), argb(cols[band], 0.55f), argb(cols[band], 0)}));
+				g.fillRect(x + i, (int) base, 2, (int) len);
+			}
+		g.setClip(old);
+		// snowy hills at the bottom
+		Path2D hills = new Path2D.Double();
+		hills.moveTo(x, y + h);
+		for (int i = 0; i <= w; i += 8) hills.lineTo(x + i, y + h - 40 - 18 * Math.sin(i * 0.03) - 10 * Math.sin(i * 0.11));
+		hills.lineTo(x + w, y + h);
+		hills.closePath();
+		g.setPaint(new GradientPaint(0, y + h - 60, rgb(0x0E2030), 0, y + h, rgb(0x050A10)));
+		g.fill(hills);
+		edge(x, y, w, h, 0x0E3040);
+	}
+
+	static void ember(int x, int y, int w, int h) {
+		g.setPaint(new GradientPaint(x, y, rgb(0x0A0404), x, y + h, rgb(0x3A0806)));
+		g.fillRect(x, y, w, h);
+		Shape old = g.getClip();
+		g.setClip(x, y, w, h);
+		for (int i = 0; i < 26; i++) { // flames rising from the hem
+			float fx = x + RND.nextFloat() * w, fh = 120 + RND.nextFloat() * 200, fw = 20 + RND.nextFloat() * 30;
+			Path2D f = new Path2D.Double();
+			f.moveTo(fx - fw, y + h);
+			f.curveTo(fx - fw, y + h - fh * 0.5, fx + fw * 0.6, y + h - fh * 0.6, fx + RND.nextGaussian() * 10, y + h - fh);
+			f.curveTo(fx + fw * 0.2, y + h - fh * 0.5, fx + fw * 1.2, y + h - fh * 0.3, fx + fw, y + h);
+			f.closePath();
+			g.setPaint(new GradientPaint(0, y + h - fh, argb(0xFFD040, 0.0f), 0, y + h, argb(i % 2 == 0 ? 0xFF6A10 : 0xFFB020, 0.65f)));
+			g.fill(f);
+		}
+		for (int i = 0; i < 90; i++) { // embers
+			float ex = x + RND.nextFloat() * w, ey = y + RND.nextFloat() * h * 0.8f, s = 1.5f + RND.nextFloat() * 2.5f;
+			g.setPaint(new RadialGradientPaint(ex, ey, s * 3, new float[]{0, 1}, new Color[]{argb(0xFFE080, 0.9f), argb(0xFF5010, 0)}));
+			g.fill(new Ellipse2D.Float(ex - s * 3, ey - s * 3, s * 6, s * 6));
+		}
+		g.setClip(old);
+		edge(x, y, w, h, 0x501008);
+	}
+
+	static void ocean(int x, int y, int w, int h) {
+		g.setPaint(new GradientPaint(x, y, rgb(0x2A90D8), x, y + h, rgb(0x061A3A)));
+		g.fillRect(x, y, w, h);
+		Shape old = g.getClip();
+		g.setClip(x, y, w, h);
+		for (int i = 0; i < 7; i++) { // light rays from the surface
+			float rx = x + RND.nextFloat() * w;
+			Path2D ray = new Path2D.Double();
+			ray.moveTo(rx - 8, y);
+			ray.lineTo(rx + 8, y);
+			ray.lineTo(rx + 40, y + h * 0.8);
+			ray.lineTo(rx - 10, y + h * 0.8);
+			ray.closePath();
+			g.setPaint(new GradientPaint(0, y, argb(0xFFFFFF, 0.22f), 0, y + h * 0.8f, argb(0xFFFFFF, 0)));
+			g.fill(ray);
+		}
+		g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		for (int row = 0; row < 12; row++) { // ripples
+			Path2D wave = new Path2D.Double();
+			float wy = y + 20 + row * 34;
+			wave.moveTo(x, wy);
+			for (int i = 0; i <= w; i += 4) wave.lineTo(x + i, wy + 5 * Math.sin(i * 0.06 + row));
+			g.setColor(argb(0xBFEFFF, 0.18f - row * 0.01f));
+			g.draw(wave);
+		}
+		for (int i = 0; i < 40; i++) { // bubbles
+			float bx = x + RND.nextFloat() * w, by = y + h * 0.3f + RND.nextFloat() * h * 0.7f, s = 3 + RND.nextFloat() * 7;
+			g.setColor(argb(0xDFF6FF, 0.6f));
+			g.setStroke(new BasicStroke(1.5f));
+			g.draw(new Ellipse2D.Float(bx, by, s, s));
+			g.fill(new Ellipse2D.Float(bx + s * 0.2f, by + s * 0.2f, s * 0.25f, s * 0.25f));
+		}
+		g.setClip(old);
+		edge(x, y, w, h, 0x0A3A60);
+	}
+
+	/** A thin darker edge round a cape so it reads against anything. */
+	static void edge(int x, int y, int w, int h, int col) {
+		g.setColor(argb(col, 1));
+		g.setStroke(new BasicStroke(6));
+		g.drawRect(x + 3, y + 3, w - 6, h - 6);
+	}
+
+	/** Slim dark wing: long blade feathers with glowing violet edges and a few star specks. */
+	static void voidWing(int x, int y, int w, int h) {
+		g.setClip(x, y, w, h);
+		double rx = x + 18, ry = y + 60;
+		for (int k = 9; k >= 0; k--) {
+			double ang = Math.toRadians(-8 + k * 9), len = 470 - k * 34, bw = 26 - k * 0.8;
+			AffineTransform old = g.getTransform();
+			g.translate(rx + k * 6, ry + k * 10);
+			g.rotate(ang);
+			Path2D blade = new Path2D.Double();
+			blade.moveTo(0, -bw * 0.4);
+			blade.curveTo(len * 0.4, -bw * 0.7, len * 0.85, -bw * 0.3, len, 0);
+			blade.curveTo(len * 0.85, bw * 0.3, len * 0.4, bw * 0.7, 0, bw * 0.4);
+			blade.closePath();
+			g.setPaint(new GradientPaint(0, 0, rgb(0x1A0E30), (float) len, 0, rgb(0x2E1460)));
+			g.fill(blade);
+			for (int s = 0; s < 8; s++) {
+				g.setColor(argb(0xE0C8FF, 0.8f));
+				double sx = RND.nextDouble() * len * 0.9, sy = (RND.nextDouble() - 0.5) * bw * 0.5;
+				g.fill(new Ellipse2D.Double(sx, sy, 2, 2));
+			}
+			g.setColor(argb(0xB070FF, 0.95f));
+			g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.draw(blade);
+			g.setColor(argb(0xE6D0FF, 0.6f));
+			g.setStroke(new BasicStroke(1.2f));
+			g.draw(new Line2D.Double(4, 0, len * 0.9, 0));
+			g.setTransform(old);
+		}
+		// the dark bone along the top
+		g.setColor(rgb(0x120820));
+		g.setStroke(new BasicStroke(16, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(new QuadCurve2D.Double(rx, ry, x + w * 0.5, y + 10, x + w - 20, y + 40));
+		g.setColor(argb(0xB070FF, 0.9f));
+		g.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(new QuadCurve2D.Double(rx, ry - 7, x + w * 0.5, y + 3, x + w - 20, y + 33));
+		g.setClip(null);
 	}
 
 	static Color gray(float v, float a) {

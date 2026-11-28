@@ -33,26 +33,40 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			new Item("CAT_EARS", "Cat ears", 0x3A3A40), new Item("HORNS", "Devil horns", 0xB3121E), new Item("WIZARD", "Wizard hat", 0x5B36A8),
 			new Item("PARTY", "Party hat", 0xFF5FA2));
 	public static final List<Item> BACK = List.of(new Item("NONE", "None", 0), new Item("ANGEL", "Angel wings", 0xFFFFFF),
-			new Item("DEMON", "Demon wings", 0xA01428), new Item("BUTTERFLY", "Butterfly", 0x3FA9F5), new Item("CLOAK", "Cloak", 0x9A1C1C));
+			new Item("DEMON", "Demon wings", 0xA01428), new Item("VOID", "Void wings", 0xFFFFFF), new Item("BUTTERFLY", "Butterfly", 0x3FA9F5));
+	public static final List<Item> CAPES = List.of(new Item("NONE", "None", 0), new Item("GALAXY", "Galaxy", 0xFFFFFF),
+			new Item("AURORA", "Aurora", 0xFFFFFF), new Item("EMBER", "Ember", 0xFFFFFF), new Item("OCEAN", "Ocean", 0xFFFFFF),
+			new Item("CLOAK", "Royal cloak", 0x9A1C1C), new Item("CLASSIC", "Classic", 0x3F6FE0));
 	public static final List<Item> EXTRA = List.of(new Item("NONE", "None", 0), new Item("ORBIT", "Orbiting gems", 0xB070FF),
 			new Item("TAIL", "Devil tail", 0xB3121E));
 	/** The palette offered in the menu (-1 = the cosmetic's own colour, -2 = rainbow). */
 	public static final int[] PALETTE = {-1, 0xF5C542, 0xE03030, 0xFF8A1E, 0xFFE34A, 0x7BE04A, 0x2E9E3E, 0x4AD8E0, 0x3F6FE0,
 			0x9B4AE0, 0xFF6FB5, 0xFFFFFF, 0x2B2B30, -2};
 
-	private static final Identifier ATLAS = Identifier.fromNamespaceAndPath("cleanui", "textures/cosmetic/atlas.png");
+	private static final Identifier ATLAS = Identifier.fromNamespaceAndPath("cleanui", "textures/cosmetic/atlas.png"),
+			CAPE_SHEET = Identifier.fromNamespaceAndPath("cleanui", "textures/cosmetic/capes.png");
 	private static final int GLOW = 0xF000F0, WHITE = 0xFFFFFF, GOLD = 0xF5C542;
 
-	/** A spot on the texture sheet, as fractions of it. */
-	record R(float u0, float v0, float u1, float v1) {
+	/** A spot on a texture sheet, as fractions of it. */
+	record R(Identifier tex, float u0, float v0, float u1, float v1) {
 		/** From pixels of the 1024 sheet; must match tools/GenCosmetics.java. */
 		static R px(int x, int y, int w, int h) {
-			return new R(x / 1024f, y / 1024f, (x + w) / 1024f, (y + h) / 1024f);
+			return new R(ATLAS, x / 1024f, y / 1024f, (x + w) / 1024f, (y + h) / 1024f);
+		}
+
+		/** From pixels of the capes sheet. */
+		static R cape(int x, int y, int w, int h) {
+			return new R(CAPE_SHEET, x / 1024f, y / 1024f, (x + w) / 1024f, (y + h) / 1024f);
 		}
 
 		/** The top {@code f} of this spot. */
 		R top(float f) {
-			return new R(u0, v0, u1, v0 + (v1 - v0) * f);
+			return new R(tex, u0, v0, u1, v0 + (v1 - v0) * f);
+		}
+
+		/** The spot in its sheet's pixels: x, y, w, h (for drawing it in menus). */
+		int[] pixels() {
+			return new int[]{Math.round(u0 * 1024), Math.round(v0 * 1024), Math.round((u1 - u0) * 1024), Math.round((v1 - v0) * 1024)};
 		}
 	}
 
@@ -63,10 +77,45 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			MOON = R.px(832, 672, 64, 64), EMBLEM = R.px(896, 672, 64, 64), DOT = R.px(960, 672, 64, 64), FUR = R.px(704, 736, 256, 32),
 			EAR = R.px(0, 768, 128, 128), EAR_INNER = R.px(0, 896, 128, 128), HORN = R.px(128, 768, 64, 256), HALO_GLOW = R.px(192, 768, 256, 256),
 			BANDANA_CLOTH = R.px(448, 768, 256, 256), STRIPES = R.px(704, 768, 128, 128), SPADE = R.px(832, 768, 128, 128),
-			FEATHER = R.px(960, 768, 64, 128), METAL = R.px(704, 896, 128, 64), PLAIN = R.px(1010, 1010, 12, 12);
+			FEATHER = R.px(960, 768, 64, 128), METAL = R.px(704, 896, 128, 64), PLAIN = R.px(1010, 1010, 12, 12),
+			GALAXY = R.cape(0, 0, 256, 416), AURORA = R.cape(256, 0, 256, 416), EMBER = R.cape(512, 0, 256, 416), OCEAN = R.cape(768, 0, 256, 416),
+			VOID = R.cape(0, 448, 512, 384);
+
+	/** A menu card's picture for an item: its texture sheet and spot (x, y, w, h in pixels), or null (the menu shows an item icon). */
+	public record Thumb(Identifier tex, int[] px) {}
+
+	public static Thumb thumbnail(String id) {
+		R r = switch (id) {
+			case "GALAXY" -> GALAXY;
+			case "AURORA" -> AURORA;
+			case "EMBER" -> EMBER;
+			case "OCEAN" -> OCEAN;
+			case "CLOAK", "CLASSIC" -> CLOTH;
+			case "ANGEL" -> ANGEL;
+			case "DEMON" -> DEMON;
+			case "VOID" -> VOID;
+			case "BUTTERFLY" -> BUTTERFLY;
+			default -> null;
+		};
+		return r == null ? null : new Thumb(r.tex(), r.pixels());
+	}
 
 	public Cosmetics(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
+	}
+
+	/** How fast you're moving, 0 (still) .. 1 (sprinting), eased every frame so waves and flaps never jump. */
+	private static float moving;
+	private static long lastFrame;
+
+	private static float moving(Minecraft mc) {
+		long now = System.nanoTime();
+		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);
+		lastFrame = now;
+		var v = mc.player.getDeltaMovement();
+		float target = (float) Math.min(1, Math.sqrt(v.x * v.x + v.z * v.z) * 4.5);
+		moving += (target - moving) * (1 - (float) Math.exp(-dt * 3.5f));
+		return moving;
 	}
 
 	/** The colour to draw with: the picked one, the cosmetic's own, or a hue that moves with time. */
@@ -95,8 +144,15 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 		Config c = Config.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (!c.cosmetics || s.isInvisible || mc.player == null || s.id != mc.player.getId()) return;
-		float age = s.ageInTicks;
+		float age = s.ageInTicks, speed = moving(mc);
 		PlayerModel model = getParentModel();
+		if (!c.cosCape.equals("NONE")) {
+			pose.pushPose();
+			model.body.translateAndRotate(pose);
+			pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+			cape(pose, nodes, light, s, c.cosCape, color(c.cosCapeColor, find(CAPES, c.cosCape).color(), age, 0.5f), age, speed, c.cosClothCape);
+			pose.popPose();
+		}
 		if (!c.cosHead.equals("NONE")) {
 			pose.pushPose();
 			model.head.translateAndRotate(pose);
@@ -112,7 +168,7 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
 			pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-			back(pose, nodes, light, s, c.cosBack, color(c.cosBackColor, find(BACK, c.cosBack).color(), age, 0.33f), age);
+			back(pose, nodes, light, c.cosBack, color(c.cosBackColor, find(BACK, c.cosBack).color(), age, 0.33f), age, speed);
 			pose.popPose();
 		}
 		if (!c.cosExtra.equals("NONE")) {
@@ -258,12 +314,16 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 		m.flush(pose, nodes, light, Mesh.CUT);
 	}
 
-	// ---- back (body space in pixels: shoulders at y = 0, back at z = 2) ----
+	// ---- capes (body space in pixels: shoulders at y = 0, back at z = 2) ----
 
-	private static void back(PoseStack pose, SubmitNodeCollector nodes, int light, AvatarRenderState s, String id, int col, float age) {
+	/**
+	 * A cape hanging from the shoulders, leaning with your movement like vanilla's. With cloth on, waves run
+	 * down it all the time, bigger and faster the faster you move.
+	 */
+	private static void cape(PoseStack pose, SubmitNodeCollector nodes, int light, AvatarRenderState s, String id, int col, float age, float speed, boolean cloth) {
 		Mesh m = new Mesh();
-		if (id.equals("CLOAK")) {
-			// gold clasps with a chain across the front of the shoulders, and a fur collar round the back of the neck
+		boolean royal = id.equals("CLOAK");
+		if (royal) { // gold clasps with a chain across the front of the shoulders, and a fur collar round the back of the neck
 			m.sphere(-3.3f, 0.8f, -2.25f, 0.65f, 10, METAL, GOLD).sphere(3.3f, 0.8f, -2.25f, 0.65f, 10, METAL, GOLD);
 			m.tube(List.of(new float[]{-3.2f, 0.85f, -2.3f}, new float[]{0, 1.6f, -2.45f}, new float[]{3.2f, 0.85f, -2.3f}), k -> 0.16f, 5, METAL, shade(GOLD, 0.85f), false);
 			List<float[]> collar = new ArrayList<>();
@@ -273,25 +333,40 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			}
 			m.tube(collar, k -> 1.15f, 10, FUR, WHITE, false);
 			m.flush(pose, nodes, light, Mesh.CUT);
-			pose.pushPose();
-			pose.translate(0, 0.2f, 2.2f);
-			// like vanilla's cape: lean and flap with your movement
-			pose.mulPose(Axis.XP.rotationDegrees(6 + s.capeLean / 2 + s.capeFlap));
-			pose.mulPose(Axis.ZP.rotationDegrees(s.capeLean2 / 2));
-			Surface cape = (u, v) -> new float[]{(u - 0.5f) * 11.6f * (1 + 0.16f * v), v * 17,
-					(float) Math.sin(u * Math.PI * 3 + age * 0.12f) * 0.35f * v + v * v * 0.5f};
-			m.grid(10, 12, cape, CLOTH, col);
-			m.grid(10, 12, offset(cape, -0.06f), CLOTH, mix(col, 0x24103A, 0.6f)); // lining
-			m.grid(1, 12, sub(offset(cape, 0.05f), 0, 0.045f, 0, 0.96f), TRIM, WHITE); // gold edges and hem
-			m.grid(1, 12, sub(offset(cape, 0.05f), 0.955f, 1, 0, 0.96f), TRIM, WHITE);
-			m.gridAlong(10, sub(offset(cape, 0.05f), 0, 1, 0.955f, 1), TRIM, WHITE);
-			float[] e = offset(cape, 0.07f).at(0.5f, 0.32f);
-			m.plane(new float[]{e[0] - 1.4f, e[1] - 1.4f, e[2]}, new float[]{2.8f, 0, 0}, new float[]{0, 2.8f, 0}, EMBLEM, WHITE);
-			m.flush(pose, nodes, light, Mesh.CUT);
-			pose.popPose();
-			return;
 		}
-		float speed = Math.min(1, s.walkAnimationSpeed);
+		pose.pushPose();
+		pose.translate(0, 0.1f, 2.15f);
+		pose.mulPose(Axis.XP.rotationDegrees(6 + s.capeLean / 2 + s.capeFlap));
+		pose.mulPose(Axis.ZP.rotationDegrees(s.capeLean2 / 2));
+		float amp = cloth ? 0.22f + speed * 1.05f : 0, pace = 0.22f + speed * 0.38f, width = royal ? 11.6f : 10, flare = royal ? 0.16f : 0.06f;
+		Surface cape = (u, v) -> {
+			float wave = (float) (Math.sin(v * 4.6 - age * pace + u * 1.7) + 0.35 * Math.sin(v * 9.5 - age * pace * 1.6 + u * 4.2));
+			return new float[]{(u - 0.5f) * width * (1 + flare * v) + amp * 0.22f * v * (float) Math.sin(v * 3 - age * pace * 0.8f),
+					v * (royal ? 17 : 16), amp * (float) Math.pow(v, 1.25) * wave + (royal ? v * v * 0.5f : 0)};
+		};
+		R face = switch (id) {
+			case "GALAXY" -> GALAXY;
+			case "AURORA" -> AURORA;
+			case "EMBER" -> EMBER;
+			case "OCEAN" -> OCEAN;
+			default -> CLOTH;
+		};
+		m.grid(10, 18, offset(cape, 0.04f), face, col); // the outside
+		m.grid(10, 18, offset(cape, -0.04f), royal ? CLOTH : face, royal ? mix(col, 0x24103A, 0.6f) : shade(col, 0.8f)); // the inside
+		if (royal) {
+			m.grid(1, 18, sub(offset(cape, 0.09f), 0, 0.045f, 0, 0.96f), TRIM, WHITE).grid(1, 18, sub(offset(cape, 0.09f), 0.955f, 1, 0, 0.96f), TRIM, WHITE)
+					.gridAlong(10, sub(offset(cape, 0.09f), 0, 1, 0.955f, 1), TRIM, WHITE);
+			float[] e = offset(cape, 0.11f).at(0.5f, 0.32f);
+			m.plane(new float[]{e[0] - 1.4f, e[1] - 1.4f, e[2]}, new float[]{2.8f, 0, 0}, new float[]{0, 2.8f, 0}, EMBLEM, WHITE);
+		}
+		m.flush(pose, nodes, light, Mesh.CUT);
+		pose.popPose();
+	}
+
+	// ---- wings (body space) ----
+
+	private static void back(PoseStack pose, SubmitNodeCollector nodes, int light, String id, int col, float age, float speed) {
+		Mesh m = new Mesh();
 		if (id.equals("BUTTERFLY")) { // a slim body between the wings, with curled antennae
 			m.tube(List.of(new float[]{0, 0.5f, 3.0f}, new float[]{0, 5, 3.1f}, new float[]{0, 9.5f, 2.9f}), k -> k == 1 ? 0.75f : 0.5f, 8, METAL, 0x2B2B30, false);
 			for (int sd = -1; sd <= 1; sd += 2)
@@ -305,16 +380,23 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			float flap;
 			if (id.equals("BUTTERFLY")) {
 				pose.translate(sd * 0.5f, 5, 2.9f); // centred on the back
-				flap = 15 + 35 * Math.abs((float) Math.sin(age * (0.25f + speed * 0.2f)));
+				flap = 15 + 35 * Math.abs((float) Math.sin(age * (0.22f + speed * 0.18f)));
 			} else {
 				pose.translate(sd * 1.2f, 1.8f, 2.6f);
-				flap = 18 + 12 * (float) Math.sin(age * (0.11f + speed * 0.16f)) + speed * 8;
+				// slow, eased beats; spread wider and beat faster as you speed up
+				flap = 18 + (10 + speed * 6) * (float) Math.sin(age * (0.09f + speed * 0.12f)) + speed * 10;
 			}
 			pose.mulPose(Axis.YP.rotationDegrees(sd * -flap)); // swing back from the body
 			pose.mulPose(Axis.ZP.rotationDegrees(sd * -8));
 			switch (id) {
 				case "ANGEL" -> m.grid(12, 3, wing(sd, 21, 15.75f, 0.55f, 0.3f), ANGEL, col);
 				case "DEMON" -> m.grid(12, 3, wing(sd, 21, 15.75f, 0.45f, 0.3f), DEMON, col);
+				case "VOID" -> {
+					m.grid(12, 3, wing(sd, 22, 16.5f, 0.35f, 0.15f), VOID, col);
+					m.flush(pose, nodes, light, Mesh.CUT);
+					m.grid(12, 3, offset(wing(sd, 22, 16.5f, 0.35f, 0.15f), 0.05f), VOID, 0x50000000 | mix(col, 0xB070FF, 0.5f)); // a faint glow over it
+					m.flush(pose, nodes, GLOW, Mesh.GLOW);
+				}
 				case "BUTTERFLY" -> m.grid(8, 8, wing(sd, 15, 15, 0.2f, 0.5f), BUTTERFLY, col);
 				default -> {}
 			}
@@ -414,18 +496,18 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 	static final class Mesh {
 		static final int CUT = 0, CLEAR = 1, GLOW = 2;
 
-		private record Quad(float[] p, float[] uv, int argb) {}
+		private record Quad(Identifier tex, float[] p, float[] uv, int argb) {}
 
 		private final List<Quad> quads = new ArrayList<>();
 
 		/** Four corners (x, y, z each) with their texture coordinates; colour RGB, or ARGB for see-through. */
-		Mesh quad(float[] p, float[] uv, int color) {
-			quads.add(new Quad(p, uv, (color >>> 24) == 0 ? 0xFF000000 | color : color));
+		Mesh quad(Identifier tex, float[] p, float[] uv, int color) {
+			quads.add(new Quad(tex, p, uv, (color >>> 24) == 0 ? 0xFF000000 | color : color));
 			return this;
 		}
 
 		private Mesh quad(float[] a, float[] b, float[] c, float[] d, R r, float u0, float v0, float u1, float v1, int color) {
-			return quad(new float[]{a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]},
+			return quad(r.tex, new float[]{a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]},
 					new float[]{lerp(r.u0, r.u1, u0), lerp(r.v0, r.v1, v0), lerp(r.u0, r.u1, u1), lerp(r.v0, r.v1, v0),
 							lerp(r.u0, r.u1, u1), lerp(r.v0, r.v1, v1), lerp(r.u0, r.u1, u0), lerp(r.v0, r.v1, v1)}, color);
 		}
@@ -465,7 +547,7 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			for (int i = 0; i < n; i++) {
 				float u0 = i / (float) n, u1 = (i + 1) / (float) n;
 				float[] a = f.at(u0, 0), b = f.at(u1, 0), c = f.at(u1, 1), d = f.at(u0, 1);
-				quad(new float[]{a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]},
+				quad(r.tex, new float[]{a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]},
 						new float[]{r.u0, lerp(r.v0, r.v1, u0), r.u0, lerp(r.v0, r.v1, u1), r.u1, lerp(r.v0, r.v1, u1), r.u1, lerp(r.v0, r.v1, u0)}, color);
 			}
 			return this;
@@ -549,16 +631,19 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 
 		void flush(PoseStack pose, SubmitNodeCollector nodes, int light, int kind) {
 			if (quads.isEmpty()) return;
-			List<Quad> list = List.copyOf(quads);
+			for (Identifier tex : new Identifier[]{ATLAS, CAPE_SHEET}) {
+				List<Quad> list = quads.stream().filter(q -> q.tex() == tex).toList();
+				if (list.isEmpty()) continue;
+				RenderType type = switch (kind) {
+					case CLEAR -> RenderTypes.entityTranslucent(tex);
+					case GLOW -> RenderTypes.entityTranslucentEmissive(tex);
+					default -> RenderTypes.entityCutout(tex);
+				};
+				nodes.submitCustomGeometry(pose, type, (p, vc) -> {
+					for (Quad q : list) emit(p, vc, q, light);
+				});
+			}
 			quads.clear();
-			RenderType type = switch (kind) {
-				case CLEAR -> RenderTypes.entityTranslucent(ATLAS);
-				case GLOW -> RenderTypes.entityTranslucentEmissive(ATLAS);
-				default -> RenderTypes.entityCutout(ATLAS);
-			};
-			nodes.submitCustomGeometry(pose, type, (p, vc) -> {
-				for (Quad q : list) emit(p, vc, q, light);
-			});
 		}
 
 		private static void emit(PoseStack.Pose p, VertexConsumer vc, Quad q, int light) {

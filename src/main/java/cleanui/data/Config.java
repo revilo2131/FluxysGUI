@@ -100,6 +100,10 @@ public final class Config {
 	public boolean cosmetics = true;
 	public String cosHead = "NONE", cosBack = "NONE", cosExtra = "NONE";
 	public int cosHeadColor = -1, cosBackColor = -1, cosExtraColor = -1;
+	/** A cape (its own slot, worn with wings), its colour, and cloth: waves that grow as you move. */
+	public String cosCape = "NONE";
+	public int cosCapeColor = -1;
+	public boolean cosClothCape = true;
 	/** Tunnel Vision cooldown (s): read from the pickaxe's lore or learned from "is now available", 110 until then. */
 	public int tunnelVisionCooldown = 110;
 	// Crystal Nucleus runs (also on the Scatha page)
@@ -146,6 +150,10 @@ public final class Config {
 				LOGGER.warn("[Clean UI] Couldn't read {}; using defaults", FILE, e); // a broken file shouldn't stop the game
 			}
 			if (instance == null) instance = new Config();
+			if ("CLOAK".equals(instance.cosBack)) { // the cloak used to be a back item
+				instance.cosCape = "CLOAK";
+				instance.cosBack = "NONE";
+			}
 		}
 		return instance;
 	}
