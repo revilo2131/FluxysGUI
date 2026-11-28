@@ -104,17 +104,26 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 		super(parent);
 	}
 
-	/** How fast you're moving, 0 (still) .. 1 (sprinting), eased every frame so waves and flaps never jump. */
+	/** How fast you're moving, 0 (still) .. 1 (sprinting), eased every frame. */
 	private static float moving;
+	/**
+	 * How far each animation has got. They add up a little every frame at a rate set by your speed, so speeding
+	 * up or slowing down only changes how fast they go, never where they are (time x speed would jump).
+	 */
+	private static double capePhase, wingPhase, flutterPhase;
 	private static long lastFrame;
 
-	private static float moving(Minecraft mc) {
+	private static float advance(Minecraft mc) {
 		long now = System.nanoTime();
 		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);
 		lastFrame = now;
 		var v = mc.player.getDeltaMovement();
 		float target = (float) Math.min(1, Math.sqrt(v.x * v.x + v.z * v.z) * 4.5);
-		moving += (target - moving) * (1 - (float) Math.exp(-dt * 3.5f));
+		moving += (target - moving) * (1 - (float) Math.exp(-dt * 2.5f));
+		float ticks = dt * 20;
+		capePhase += ticks * (0.22 + moving * 0.38);
+		wingPhase += ticks * (0.09 + moving * 0.12);
+		flutterPhase += ticks * (0.22 + moving * 0.18);
 		return moving;
 	}
 
@@ -144,7 +153,7 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 		Config c = Config.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (!c.cosmetics || s.isInvisible || mc.player == null || s.id != mc.player.getId()) return;
-		float age = s.ageInTicks, speed = moving(mc);
+		float age = s.ageInTicks, speed = advance(mc);
 		PlayerModel model = getParentModel();
 		if (!c.cosCape.equals("NONE")) {
 			pose.pushPose();
@@ -338,10 +347,11 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 		pose.translate(0, 0.1f, 2.15f);
 		pose.mulPose(Axis.XP.rotationDegrees(6 + s.capeLean / 2 + s.capeFlap));
 		pose.mulPose(Axis.ZP.rotationDegrees(s.capeLean2 / 2));
-		float amp = cloth ? 0.22f + speed * 1.05f : 0, pace = 0.22f + speed * 0.38f, width = royal ? 11.6f : 10, flare = royal ? 0.16f : 0.06f;
+		float amp = cloth ? 0.22f + speed * 1.05f : 0, width = royal ? 11.6f : 10, flare = royal ? 0.16f : 0.06f;
+		double ph = capePhase;
 		Surface cape = (u, v) -> {
-			float wave = (float) (Math.sin(v * 4.6 - age * pace + u * 1.7) + 0.35 * Math.sin(v * 9.5 - age * pace * 1.6 + u * 4.2));
-			return new float[]{(u - 0.5f) * width * (1 + flare * v) + amp * 0.22f * v * (float) Math.sin(v * 3 - age * pace * 0.8f),
+			float wave = (float) (Math.sin(v * 4.6 - ph + u * 1.7) + 0.35 * Math.sin(v * 9.5 - ph * 1.6 + u * 4.2));
+			return new float[]{(u - 0.5f) * width * (1 + flare * v) + amp * 0.22f * v * (float) Math.sin(v * 3 - ph * 0.8),
 					v * (royal ? 17 : 16), amp * (float) Math.pow(v, 1.25) * wave + (royal ? v * v * 0.5f : 0)};
 		};
 		R face = switch (id) {
@@ -380,11 +390,11 @@ public final class Cosmetics extends RenderLayer<AvatarRenderState, PlayerModel>
 			float flap;
 			if (id.equals("BUTTERFLY")) {
 				pose.translate(sd * 0.5f, 5, 2.9f); // centred on the back
-				flap = 15 + 35 * Math.abs((float) Math.sin(age * (0.22f + speed * 0.18f)));
+				flap = 15 + 35 * Math.abs((float) Math.sin(flutterPhase));
 			} else {
 				pose.translate(sd * 1.2f, 1.8f, 2.6f);
 				// slow, eased beats; spread wider and beat faster as you speed up
-				flap = 18 + (10 + speed * 6) * (float) Math.sin(age * (0.09f + speed * 0.12f)) + speed * 10;
+				flap = 18 + (10 + speed * 6) * (float) Math.sin(wingPhase) + speed * 10;
 			}
 			pose.mulPose(Axis.YP.rotationDegrees(sd * -flap)); // swing back from the body
 			pose.mulPose(Axis.ZP.rotationDegrees(sd * -8));
